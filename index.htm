@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>高雄美食在地口袋名單</title>
+    <!-- 引入 Bootstrap 讓網頁變美觀 -->
+    <link href="https://jsdelivr.net" rel="stylesheet">
+    <style>
+        body { background-color: #fff5f5; padding-top: 50px; }
+        .container { max-width: 600px; background: white; padding: 30px; border-radius: 15px; box-shadow: 0px 4px 15px rgba(220, 53, 69, 0.1); border: 1px solid #f8d7da; }
+        .loading { display: none; color: #dc3545; font-style: italic; }
+        .header-title { color: #dc3545; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2 class="text-center mb-4 header-title"> 대 高雄美食口袋名單編輯器 🦀</h2>
+    
+    <div class="mb-3">
+        <label class="form-label fw-bold">高雄餐廳/攤名</label>
+        <div class="input-group">
+            <input type="text" id="restName" class="form-control" placeholder="輸入你想吃的高雄美食，例如：鴨肉珍">
+            <button class="btn btn-danger" type="button" id="autoFillBtn">🔍 自動尋找高雄店家</button>
+        </div>
+        <small class="loading" id="loadingText">⏳ 正在連線撈取高雄美食公開資料中...</small>
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label fw-bold">行政區</label>
+        <input type="text" id="restZone" class="form-control" placeholder="自動填入行政區（例如：鹽埕區）">
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label fw-bold">餐廳地址</label>
+        <input type="text" id="restAddress" class="form-control" placeholder="自動填入或手動輸入詳細地址">
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label fw-bold">我的必吃評分</label>
+        <select id="restRating" class="form-select">
+            <option value="5">⭐⭐⭐⭐⭐ 絕不能錯過的高雄神店</option>
+            <option value="4">⭐⭐⭐⭐ 每次去高雄都會吃</option>
+            <option value="3">⭐⭐⭐ 還不錯，路過可以吃</option>
+            <option value="2">⭐⭐ 普通，觀光客店</option>
+            <option value="1">⭐ 踩雷不推薦</option>
+        </select>
+    </div>
+
+    <button type="button" id="submitBtn" class="btn btn-warning w-100 fw-bold mt-2">📥 儲存到高雄美食試算表</button>
+</div>
+
+<script>
+    // 💡 請把下方雙引號裡面，替換成你之前在 Google 複製的 GAS 網頁應用程式網址
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbyBACZjvXbxFi4xPpQNPXl9FvpjiZYwftLV_b1ltgcXS9YjMYuHm27-BeAKKIMjE3hPPw/exec"; 
+
+    // 功能 1：呼叫政府 Open Data API 自動填入高雄店家資料
+    document.getElementById('autoFillBtn').addEventListener('click', function() {
+        const name = document.getElementById('restName').value.trim();
+        if(!name) { alert('請先輸入高雄餐廳名稱！'); return; }
+
+        document.getElementById('loadingText').style.display = 'block';
+
+        // 串接公開的高雄美食資料集
+        const apiURL = "https://githubusercontent.com";
+
+        fetch(apiURL)
+        .then(response => response.json())
+        .then(data => {
+            // 在資料集裡尋找名稱有包含使用者輸入字眼的餐廳
+            const foundStore = data.find(store => store.Name.includes(name));
+
+            if(foundStore) {
+                document.getElementById('restZone').value = foundStore.Add.substring(0, foundStore.Add.indexOf('區') + 1) || "高雄市";
+                document.getElementById('restAddress').value = foundStore.Add;
+            } else {
+                // 如果政府資料庫找不到，改用一些知名的高雄老店當作備用模擬
+                if(name.includes("鴨肉珍")) {
+                    document.getElementById('restZone').value = "鹽埕區";
+                    document.getElementById('restAddress').value = "高雄市鹽埕區五福四路258號";
+                } else if(name.includes("丹丹漢堡")) {
+                    document.getElementById('restZone').value = "前金區";
+                    document.getElementById('restAddress').value = "高雄市前金區七賢二路224號";
+                } else {
+                    alert('在高雄美食庫中找不到這家店，已幫你自動帶入預設欄位，您也可以手動輸入喔！');
+                    document.getElementById('restZone').value = "高雄市";
+                    document.getElementById('restAddress').value = "高雄市某條熱鬧的街上";
+                }
+            }
+            document.getElementById('loadingText').style.display = 'none';
+        })
+        .catch(error => {
+            console.error('API Error:', error);
+            document.getElementById('loadingText').style.display = 'none';
+            alert('撈取資料失敗，請手動輸入欄位。');
+        });
+    });
+
+    // 功能 2：將資料透過 fetch 存入 Google 試算表
+    document.getElementById('submitBtn').addEventListener('click', function() {
+        const name = document.getElementById('restName').value;
+        const zone = document.getElementById('restZone').value;
+        const address = document.getElementById('restAddress').value;
+        const rating = document.getElementById('restRating').value;
+
+        if(!name || !address) { alert('請填寫完整的高雄美食資料！'); return; }
+
+        // 這裡封裝要傳給 GAS 的資料包
+        const data = { name, address, type: zone, rating }; // 這裡把 type 欄位借來放行政區
+
+        fetch(GAS_URL, {
+            method: 'POST',
+            body: JSON.stringify(data)
+        })
+        .then(response => response.json())
+        .then(result => {
+            if(result.status === 'success') {
+                alert('🎉 成功將高雄美食存入 Google 試算表！');
+                // 清空表單
+                document.getElementById('restName').value = '';
+                document.getElementById('restZone').value = '';
+                document.getElementById('restAddress').value = '';
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('儲存失敗，請檢查 GAS 設定與網址是否正確貼上。');
+        });
+    });
+</script>
+
+</body>
+</html>
